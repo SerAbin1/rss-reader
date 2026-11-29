@@ -8,6 +8,7 @@
 use crate::models::Feed;
 use std::fmt;
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Error))]
 #[derive(Debug)]
 pub enum OpmlParseError {
     InvalidOpml(String),

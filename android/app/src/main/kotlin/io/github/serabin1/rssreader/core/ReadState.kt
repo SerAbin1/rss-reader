@@ -1,9 +1,14 @@
 package io.github.serabin1.rssreader.core
 
-import kotlinx.serialization.encodeToString
+import io.github.serabin1.rssreader.core.rust.findFirstUnreadIndex as rustFindFirstUnreadIndex
+import io.github.serabin1.rssreader.core.rust.formatPairCode as rustFormatPairCode
+import io.github.serabin1.rssreader.core.rust.isRead as rustIsRead
+import io.github.serabin1.rssreader.core.rust.mergeWatermark as rustMergeWatermark
+import io.github.serabin1.rssreader.core.rust.watermarkAfterClick
+import io.github.serabin1.rssreader.core.rust.watermarkAfterMarkUpTo
 
 // Port of the web app's watermark and sync-merge logic — backed by the
-// shared Rust crate via JNI (see RssReaderCore). The crate's unit tests cover
+// shared Rust crate via UniFFI (see Bridge.kt). The crate's unit tests cover
 // the semantics; the wrappers exist so the data layer and UI call it the same
 // way they did before.
 
@@ -15,7 +20,7 @@ object ReadState {
     fun isRead(
         publishedAt: Long,
         lastReadAt: Long?,
-    ): Boolean = RssReaderCore.isRead(publishedAt.toIso(), lastReadAt?.toIso())
+    ): Boolean = rustIsRead(publishedAt.toIso(), lastReadAt?.toIso())
 
     // A post swiped back to unread stays unread in the UI even though the
     // watermark has moved past it — the watermark can't move back (sync
@@ -30,8 +35,7 @@ object ReadState {
     fun findFirstUnreadIndex(
         posts: List<Long>,
         lastReadAt: Long?,
-    ): Int =
-        RssReaderCore.findFirstUnreadIndexJson(isoDates(posts), lastReadAt?.toIso()).toInt()
+    ): Int = rustFindFirstUnreadIndex(posts.map { it.toIso() }, lastReadAt?.toIso()).toInt()
 
     // The watermark only advances when the opened post is exactly the next
     // unread one in order; opening one further ahead reads just that post.
@@ -40,16 +44,15 @@ object ReadState {
         lastReadAt: Long?,
         openedIndex: Int,
     ): Long? =
-        RssReaderCore.watermarkAfterClickJson(isoDates(posts), lastReadAt?.toIso(), openedIndex.toLong())
-            ?.let(RssReaderCore::millisFromIso)
+        watermarkAfterClick(posts.map { it.toIso() }, lastReadAt?.toIso(), openedIndex.toLong())
+            ?.toMillis()
 
     // Forward-only — a rewind would be discarded by sync's max() merge and
     // then silently vanish.
     fun watermarkAfterMarkUpTo(
         lastReadAt: Long?,
         publishedAt: Long,
-    ): Long? =
-        RssReaderCore.watermarkAfterMarkUpTo(lastReadAt?.toIso(), publishedAt.toIso())?.let(RssReaderCore::millisFromIso)
+    ): Long? = watermarkAfterMarkUpTo(lastReadAt?.toIso(), publishedAt.toIso())?.toMillis()
 }
 
 // Client half of the sync-state merge rules.
@@ -58,9 +61,9 @@ object SyncState {
     fun mergeWatermark(
         a: Long?,
         b: Long?,
-    ): Long? = RssReaderCore.mergeWatermark(a?.toIso(), b?.toIso())?.let(RssReaderCore::millisFromIso)
+    ): Long? = rustMergeWatermark(a?.toIso(), b?.toIso())?.toMillis()
 
     // Displayed grouped (ABCDE-FGHJK) purely for legibility; the server
     // strips everything but letters and digits before hashing.
-    fun formatPairCode(code: String): String = RssReaderCore.formatPairCode(code)
+    fun formatPairCode(code: String): String = rustFormatPairCode(code)
 }

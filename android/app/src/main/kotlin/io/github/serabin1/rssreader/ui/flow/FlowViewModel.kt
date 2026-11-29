@@ -33,7 +33,7 @@ data class ListedArticle(val row: ArticleRow, val read: Boolean, val dateLabel: 
 
 data class DaySection(val label: String, val articles: List<ListedArticle>)
 
-// Matches RssReaderCore.formatFullDate output: "MMM d, yyyy" (e.g. "Apr 9, 2019")
+// Matches the shared crate's formatFullDate output: "MMM d, yyyy" (e.g. "Apr 9, 2019")
 private const val DAY_LABEL_FORMAT = "MMM d, yyyy"
 
 internal fun sections(rows: List<ArticleRow>, isRead: (ArticleRow) -> Boolean): List<DaySection> {

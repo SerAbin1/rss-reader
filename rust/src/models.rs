@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// under. Two feeds are the same subscription when their normalized feedUrl
 /// matches.
 #[allow(non_snake_case)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Feed {
     /// The feed's URL (normalized: lowercased host, no fragment, default ports suppressed)
@@ -32,6 +33,7 @@ impl Default for Feed {
 
 /// A single RSS/Atom post/article.
 #[allow(non_snake_case)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Post {
     /// The feed URL this post belongs to
@@ -59,6 +61,7 @@ impl Default for Post {
 }
 
 /// The result of parsing a feed document — channel-level metadata plus its posts.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParsedFeed {
     /// The feed's own name (RSS channel/title, Atom feed-level title)

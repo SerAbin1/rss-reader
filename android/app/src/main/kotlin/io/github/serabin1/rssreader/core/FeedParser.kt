@@ -1,10 +1,10 @@
 package io.github.serabin1.rssreader.core
 
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import io.github.serabin1.rssreader.core.rust.parseFeed
+import uniffi.rss_reader_core.FeedParseException as RustFeedParseException
 
-// Port of the web app's feed parser — backed by the shared Rust crate via JNI
-// (see RssReaderCore), so RSS/Atom handling matches the web app byte-for-byte.
+// Port of the web app's feed parser — backed by the shared Rust crate via
+// UniFFI (see Bridge.kt), so RSS/Atom handling matches the web app byte-for-byte.
 
 class FeedParseException(
     message: String,
@@ -22,23 +22,21 @@ object FeedParser {
         feedUrl: String,
     ): ParsedFeed = parse(feedUrl) { text }
 
-    // The crate reports errors as a {"error": "..."} envelope; on success the
-    // post's publishedAt is its original raw feed date string — the crate's
-    // parser has already validated and normalized it into an ISO timestamp.
+    // The crate's typed error carries the same Display text the JSON envelope
+    // used to; the post's publishedAt is ISO and the app stores epoch millis.
     private fun parse(
         feedUrl: String,
         load: () -> String,
     ): ParsedFeed {
-        val json = RssReaderCore.parseFeedJson(load(), feedUrl)
-        val root = runCatching { Wire.json.parseToJsonElement(json).jsonObject }.getOrElse {
-            throw FeedParseException("Invalid feed XML", it)
+        val parsed = try {
+            parseFeed(load(), feedUrl)
+        } catch (error: RustFeedParseException) {
+            throw FeedParseException(error.text(), error)
         }
-        root["error"]?.let { throw FeedParseException(it.jsonPrimitive.content) }
-        val wire = Wire.json.decodeFromString<Wire.ParsedFeed>(json)
         return ParsedFeed(
-            title = wire.title,
-            siteUrl = wire.siteUrl,
-            posts = wire.posts.map { post ->
+            title = parsed.title,
+            siteUrl = parsed.siteUrl,
+            posts = parsed.posts.map { post ->
                 Post(
                     feedUrl = post.feedUrl,
                     guid = post.guid,
@@ -49,4 +47,11 @@ object FeedParser {
             },
         )
     }
+}
+
+// UniFFI names tuple-variant fields v1; this is the one place that knows it.
+private fun RustFeedParseException.text(): String = when (this) {
+    is RustFeedParseException.InvalidFeedXml -> v1
+    is RustFeedParseException.UnrecognizedFeedFormat -> v1
+    is RustFeedParseException.MissingRequiredField -> v1
 }

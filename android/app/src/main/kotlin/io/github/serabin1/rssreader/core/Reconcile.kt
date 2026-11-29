@@ -1,12 +1,13 @@
 package io.github.serabin1.rssreader.core
 
-import kotlinx.serialization.encodeToString
+import io.github.serabin1.rssreader.core.rust.applyGroup as rustApplyGroup
+import io.github.serabin1.rssreader.core.rust.planPush as rustPlanPush
 
-// The decisions in app.ts's reconcileFeeds, backed by the shared Rust crate.
-// Two steps around one request: work out what to tell the group, then — given
-// the group's answer — work out what to keep locally. The server owns the
-// timestamps, so it alone decides last-write-wins; this device only reports
-// what the group doesn't know.
+// The decisions in app.ts's reconcileFeeds, backed by the shared Rust crate
+// through UniFFI. Two steps around one request: work out what to tell the
+// group, then — given the group's answer — work out what to keep locally. The
+// server owns the timestamps, so it alone decides last-write-wins; this device
+// only reports what the group doesn't know.
 
 data class RemoteFeed(
     val feedUrl: String,
@@ -40,15 +41,10 @@ object Reconcile {
         curatedUrls: Set<String>,
         remote: List<RemoteFeed>,
     ): ReconcilePush {
-        val json = RssReaderCore.planPushJson(
-            Wire.json.encodeToString(personal.map { Wire.Feed(it.feedUrl, it.title, it.siteUrl) }),
-            Wire.json.encodeToString(curatedUrls.toList()),
-            Wire.json.encodeToString(remote.map { Wire.RemoteFeed(it.feedUrl, it.title, it.deleted) }),
-        )
-        val wire = Wire.json.decodeFromString<Wire.ReconcilePush>(json)
+        val push = rustPlanPush(personal.map { it.toRust() }, curatedUrls.toList(), remote.map { it.toRust() })
         return ReconcilePush(
-            additions = wire.additions.map { Feed(it.feedUrl, it.title, it.siteUrl) },
-            retractions = wire.retractions,
+            additions = push.additions.map { it.toApp() },
+            retractions = push.retractions,
         )
     }
 
@@ -58,14 +54,10 @@ object Reconcile {
         group: List<RemoteFeed>,
         curatedUrls: Set<String>,
     ): ReconcileResult {
-        val json = RssReaderCore.applyGroupJson(
-            Wire.json.encodeToString(group.map { Wire.RemoteFeed(it.feedUrl, it.title, it.deleted) }),
-            Wire.json.encodeToString(curatedUrls.toList()),
-        )
-        val wire = Wire.json.decodeFromString<Wire.ReconcileResult>(json)
+        val result = rustApplyGroup(group.map { it.toRust() }, curatedUrls.toList())
         return ReconcileResult(
-            live = wire.live.map { Feed(it.feedUrl, it.title, it.siteUrl) },
-            removed = wire.removed,
+            live = result.live.map { it.toApp() },
+            removed = result.removed,
         )
     }
 }

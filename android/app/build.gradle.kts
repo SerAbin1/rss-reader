@@ -12,6 +12,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// UniFFI-generated Kotlin lives under build/, never in git.
+val uniffiOutDir = layout.buildDirectory.dir("generated/uniffi/kotlin").get().asFile
+
 android {
     namespace = "io.github.serabin1.rssreader"
     compileSdk = 37
@@ -62,6 +65,17 @@ android {
         buildConfig = true
     }
 
+    sourceSets["main"].kotlin.srcDir(uniffiOutDir)
+
+    // cargo-ndk copies every cdylib it builds, including the core crate's
+    // (kept as a cdylib for the WASM target). Only the mobile crate is loaded.
+    packaging {
+        jniLibs.excludes += "**/librss_reader_core.so"
+    }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    dependsOn(generateUniffiKotlin)
 }
 
 // The curated list ships as a snapshot of the web app's own file, used only
@@ -97,13 +111,34 @@ ksp {
 // app/src/main/jniLibs/<abi>/ layout, which AGP packages automatically.
 // Not wired into preBuild on purpose: unit tests don't need the .so and
 // shouldn't require a Rust toolchain.
-val cargoBuildRust = tasks.register<Exec>("cargoBuildRustRssReaderCore") {
-    workingDir = rootProject.file("../rust")
+//
+// Spike: the cdylib is now the UniFFI crate (rust/mobile), mirroring Proton's
+// separate mobile crate, so the library name is rss_reader_mobile.
+val rustMobileDir = rootProject.file("../rust/mobile")
+val cargoBuildRust = tasks.register<Exec>("cargoBuildRssReaderMobile") {
+    workingDir = rustMobileDir
     commandLine(
         "cargo", "ndk",
         "-t", "aarch64-linux-android",
         "-o", file("src/main/jniLibs").absolutePath,
         "build", "--release",
+    )
+}
+
+// Generate the Kotlin bindings from the host build of the same crate. The
+// generated sources live under build/, not in git — Proton generates them in
+// its Makefile; Gradle does the same here so a clean checkout builds itself.
+val cargoBuildRustHost = tasks.register<Exec>("cargoBuildRustMobileHost") {
+    workingDir = rustMobileDir
+    commandLine("cargo", "build")
+}
+val generateUniffiKotlin = tasks.register<Exec>("generateUniffiKotlin") {
+    dependsOn(cargoBuildRustHost)
+    workingDir = rustMobileDir
+    commandLine(
+        "cargo", "run", "--features", "cli", "--bin", "uniffi-bindgen", "--",
+        "generate", "--library", "target/debug/librss_reader_mobile.so",
+        "--language", "kotlin", "--out-dir", uniffiOutDir.absolutePath,
     )
 }
 // APK packaging needs the .so; unit tests don't. Wire the packaging tasks
@@ -137,6 +172,8 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.okhttp)
+    // UniFFI's Kotlin bindings call through JNA (same AAR Proton ships).
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)

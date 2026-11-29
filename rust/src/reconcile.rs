@@ -6,6 +6,7 @@
 use crate::models::Feed;
 
 /// One feed as the group knows it (synced representation).
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RemoteFeed {
     pub feedUrl: String,
@@ -15,6 +16,7 @@ pub struct RemoteFeed {
 }
 
 /// What this device must tell the group before it can consume its answer.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReconcilePush {
     /// Personal feeds the group has never heard of: adds made before pairing
@@ -33,6 +35,7 @@ impl ReconcilePush {
 }
 
 /// What this device should keep after it applies the group's answer.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReconcileResult {
     /// Live feeds in the group, minus the curated ones (shared with every

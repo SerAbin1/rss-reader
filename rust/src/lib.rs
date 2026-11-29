@@ -9,11 +9,12 @@
 //! can be compiled once and unit-tested on the host; the two apps wrap the
 //! output for their own environments.
 
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();
+
 mod models;
 mod timestamps;
 
-#[cfg(target_os = "android")]
-mod jni_shim;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 

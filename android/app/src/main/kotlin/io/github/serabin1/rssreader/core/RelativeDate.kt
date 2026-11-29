@@ -1,5 +1,8 @@
 package io.github.serabin1.rssreader.core
 
+import io.github.serabin1.rssreader.core.rust.formatFullDate
+import io.github.serabin1.rssreader.core.rust.formatPostDate
+
 // Port of the web app's relative dates — backed by the shared Rust crate.
 // Relative inside the last week ("3h ago"); the full date beyond it, where
 // "4w ago" only makes you do the arithmetic back. A future-dated post (a
@@ -13,8 +16,7 @@ object RelativeDate {
     fun formatPostDate(
         publishedAt: Long,
         now: Long,
-    ): String = RssReaderCore.formatPostDate(publishedAt.toIso(), now)
+    ): String = formatPostDate(publishedAt.toIso(), now)
 
-    fun formatFullDate(epochMillis: Long): String =
-        RssReaderCore.formatFullDate(epochMillis.toIso())
+    fun formatFullDate(epochMillis: Long): String = formatFullDate(epochMillis.toIso())
 }

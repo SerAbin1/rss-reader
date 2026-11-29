@@ -1,0 +1,23 @@
+[package]
+name = "rss-reader-mobile"
+version = "0.1.0"
+edition = "2021"
+
+# Mirrors Proton Pass's proton-pass-mobile crate: a separate cdylib that owns
+# the UniFFI surface and delegates every call to the pure core crate.
+[lib]
+name = "rss_reader_mobile"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[dependencies]
+rss-reader-core = { path = "..", features = ["uniffi"] }
+uniffi = "0.33"
+chrono = "0.4"

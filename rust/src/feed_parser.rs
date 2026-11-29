@@ -12,6 +12,7 @@ use std::fmt;
 // Field order in `Post` mirrors the web app's interface (guid before title is
 // NOT the order there; this is the same order the Kotlin data class uses).
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Error))]
 #[derive(Debug)]
 pub enum FeedParseError {
     InvalidFeedXml(String),
