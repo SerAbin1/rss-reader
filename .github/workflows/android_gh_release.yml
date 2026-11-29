@@ -54,7 +54,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # The release APK packages librss_reader_core.so built from rust/.
+      # The release APK packages librss_reader_mobile.so built from rust/mobile
+      # (UniFFI bindings are generated for it during the Gradle build).
       # ubuntu-latest ships with the NDK under $ANDROID_NDK_HOME; cargo-ndk finds it.
       - uses: dtolnay/rust-toolchain@stable
         with:
