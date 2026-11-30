@@ -33,6 +33,34 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class RefreshProgress(val settled: Int, val total: Int)
 
+// The outcome of fetching a single feed.
+sealed interface FetchOutcome {
+    object Success : FetchOutcome
+    data class Failure(val message: String, val transient: Boolean) : FetchOutcome
+}
+
+data class FeedFetchResult(
+    val feedUrl: String,
+    val outcome: FetchOutcome,
+    val stored: List<ArticleEntity>,
+)
+
+data class FetchBatch(val arrived: List<ArticleEntity>, val transientFailures: List<String>)
+
+// The outcome of refreshing every feed: the newly stored posts that should
+// notify, plus the feeds that failed with a temporary error and may be
+// retried before the next scheduled refresh.
+data class RefreshResult(val arrived: List<ArticleEntity>, val transientFailures: List<String> = emptyList())
+
+// The outcome of retrying one feed (manually from the feed list, or
+// automatically from a WorkManager retry).
+sealed interface FeedRetryResult {
+    object Success : FeedRetryResult
+    // A transient failure; attempts is the consecutive failure count.
+    data class TransientFailure(val attempts: Int) : FeedRetryResult
+    object PermanentFailure : FeedRetryResult
+}
+
 // "Disable all" wins over everything; otherwise "All notifications" overrides
 // each feed's switch, whose value is left untouched so it takes over again as
 // soon as the global switch is off.
@@ -140,10 +168,11 @@ class Reader(
     /**
      * Fetches every feed and syncs. A refresh already running is not doubled up.
      * Returns the posts it stored for the first time that should notify —
-     * empty if it didn't run.
+     * empty if it didn't run — plus the feeds that failed with a temporary
+     * error and may be retried before the next scheduled refresh.
      */
-    suspend fun refresh(): List<ArticleEntity> {
-        if (!refreshMutex.tryLock()) return emptyList()
+    suspend fun refresh(): RefreshResult {
+        if (!refreshMutex.tryLock()) return RefreshResult(emptyList())
         try {
             return doRefresh()
         } finally {
@@ -152,7 +181,7 @@ class Reader(
         }
     }
 
-    private suspend fun doRefresh(): List<ArticleEntity> = coroutineScope {
+    private suspend fun doRefresh(): RefreshResult = coroutineScope {
         val token = prefs.deviceToken()
         val settings = prefs.refreshSettings()
         feedsReconciled = false
@@ -174,13 +203,17 @@ class Reader(
         }
         val reconciling = token?.let { async { syncing { reconcileFeeds(it) } } }
 
-        val arrived = fetchAll(feeds.all(), watermark, settings).toMutableList()
+        val first = fetchAll(feeds.all(), watermark, settings)
+        var arrived = first.arrived.toMutableList()
+        val transientFailures = first.transientFailures.toMutableList()
 
         // Feeds the reconcile turned up get a second pass, like the web's
         // loadInto(arrived).
         reconciling?.await()?.onSuccess { added ->
             feedsReconciled = true
-            arrived += fetchAll(added, watermark, settings)
+            val second = fetchAll(added, watermark, settings)
+            arrived += second.arrived
+            transientFailures += second.transientFailures
         }
 
         if (token != null) maybePushWatermark(token)
@@ -189,7 +222,7 @@ class Reader(
         prefs.setLastRefreshAt(System.currentTimeMillis())
         // A feed the reconcile removed may have been fetched before it went.
         val live = feeds.all().map { it.feedUrl }.toSet()
-        arrived.filter { it.feedUrl in live }
+        RefreshResult(arrived.filter { it.feedUrl in live }, transientFailures)
     }
 
     // Long enough for a normal round trip, short enough that a dead server
@@ -251,38 +284,70 @@ class Reader(
 
     // Fetches every feed and stores its unread posts; returns only the newly
     // stored ones that should notify, per the Settings switches and each
-    // feed's own switch.
+    // feed's own switch, plus the feeds that failed with a temporary error.
     private suspend fun fetchAll(
         list: List<FeedEntity>,
         watermark: Deferred<Long?>,
         settings: RefreshSettings,
-    ): List<ArticleEntity> = coroutineScope {
-        if (list.isEmpty()) return@coroutineScope emptyList()
+    ): FetchBatch = coroutineScope {
+        if (list.isEmpty()) return@coroutineScope FetchBatch(emptyList(), emptyList())
         val permits = Semaphore(FETCH_CONCURRENCY)
         _progress.update { RefreshProgress(settled = it?.settled ?: 0, total = (it?.total ?: 0) + list.size) }
         list.map { feed ->
             async {
-                val stored = permits.withPermit { fetchOne(feed, watermark) }
+                val result = permits.withPermit { fetchOne(feed, watermark) }
                 _progress.update { it?.copy(settled = it.settled + 1) }
-                if (shouldNotify(settings, feed.notify)) stored else emptyList()
+                FeedFetchResult(
+                    feed.feedUrl,
+                    result.outcome,
+                    if (result.outcome is FetchOutcome.Success && shouldNotify(settings, feed.notify)) result.stored
+                    else emptyList(),
+                )
             }
-        }.awaitAll().flatten()
+        }.awaitAll().let { results ->
+            FetchBatch(
+                results.flatMap { it.stored },
+                results.filter { it.outcome is FetchOutcome.Failure && it.outcome.transient }.map { it.feedUrl },
+            )
+        }
     }
 
     // Returns the posts stored for the first time; empty on failure. The
     // failure reason is kept on the row so the feed list can say why, and so
     // a later push knows the load was degraded. The watermark is awaited only
     // once the feed is in, so a pull in flight doesn't hold up the fetch.
-    private suspend fun fetchOne(feed: FeedEntity, watermark: Deferred<Long?>): List<ArticleEntity> = try {
+    private suspend fun fetchOne(feed: FeedEntity, watermark: Deferred<Long?>): FeedFetchResult = try {
         val parsed = fetcher.fetch(feed.feedUrl)
         fetched[feed.feedUrl] = parsed.posts
-        store(feed.title, parsed.posts, watermark.await()).also { feeds.markFetched(feed.feedUrl, parsed.siteUrl) }
+        val stored = store(feed.title, parsed.posts, watermark.await()).also { feeds.markFetched(feed.feedUrl, parsed.siteUrl) }
+        FeedFetchResult(feed.feedUrl, FetchOutcome.Success, stored)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w(TAG, "${feed.title}: ${e.message}")
+        val transient = e is FeedFetchException && e.transient
         feeds.markFailed(feed.feedUrl, e.message ?: "Failed to fetch feed.")
-        emptyList()
+        FeedFetchResult(feed.feedUrl, FetchOutcome.Failure(e.message ?: "Failed to fetch feed.", transient), emptyList())
+    }
+
+    // Records a failed fetch and returns the new consecutive-failure count.
+    private suspend fun recordFailure(feed: FeedEntity, error: String): Int {
+        feeds.markFailed(feed.feedUrl, error)
+        return feed.attempts + 1
+    }
+
+    // Retries one feed: fetches it, keeps the result, and counts the failure
+    // if there is one. Returns whether it succeeded or failed, and whether the
+    // failure is transient (worth retrying) or permanent (a bad feed).
+    suspend fun retryFeed(feedUrl: String): FeedRetryResult {
+        val feed = feeds.get(feedUrl) ?: return FeedRetryResult.PermanentFailure
+        return when (val outcome = fetchOne(feed, CompletableDeferred(prefs.lastReadAt())).outcome) {
+            is FetchOutcome.Success -> FeedRetryResult.Success
+            is FetchOutcome.Failure -> {
+                val attempts = recordFailure(feed, outcome.message)
+                if (outcome.transient) FeedRetryResult.TransientFailure(attempts) else FeedRetryResult.PermanentFailure
+            }
+        }
     }
 
     // Read posts are never stored: they'd only be pruned on the next pass.
@@ -463,7 +528,7 @@ class Reader(
 
     suspend fun retry(feedUrl: String) {
         val feed = feeds.get(feedUrl) ?: return
-        fetchOne(feed, CompletableDeferred(prefs.lastReadAt()))
+        retryFeed(feed.feedUrl)
         // Clearing the last failure makes the load whole again, so the push it
         // held back can go — unless you read while it was degraded, which
         // stays the banner's question.

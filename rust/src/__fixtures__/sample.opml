@@ -16,7 +16,6 @@
     <outline htmlUrl="https://mitchellh.com/feed.xml" text="Mitchell Hashimoto" title="Mitchell Hashimoto" xmlUrl="https://mitchellh.com/feed.xml" />
     <outline htmlUrl="https://thorstenball.com/atom.xml" text="Thorsten Ball " title="Thorsten Ball " xmlUrl="https://thorstenball.com/atom.xml" />
     <outline htmlUrl="https://journal.stuffwithstuff.com/rss.xml" text="journal.stuffwithstuff.com" title="journal.stuffwithstuff.com" xmlUrl="https://journal.stuffwithstuff.com/rss.xml" />
-    <outline htmlUrl="https://www.gingerbill.org/article/index.xml" text="gingerBill - Articles" title="gingerBill - Articles" xmlUrl="https://www.gingerbill.org/article/index.xml" />
     <outline htmlUrl="https://tonsky.me/atom.xml" text="tonsky.me" title="tonsky.me" xmlUrl="https://tonsky.me/atom.xml" />
     <outline htmlUrl="https://www.theengineersnotebook.com/feed" text="The Engineer's Notebook" title="The Engineer's Notebook" xmlUrl="https://www.theengineersnotebook.com/feed" />
     <outline htmlUrl="https://commandcenter.blogspot.com/feeds/posts/default" text="command center" title="command center" xmlUrl="https://commandcenter.blogspot.com/feeds/posts/default" />

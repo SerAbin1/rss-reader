@@ -1,6 +1,7 @@
 package io.github.serabin1.rssreader.work
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -18,13 +19,33 @@ import java.util.concurrent.TimeUnit
 // screen.
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val arrived = (applicationContext as RssApp).container.reader.refresh()
-        Notifier.postNew(applicationContext, arrived)
+        val app = applicationContext as RssApp
+        val result = app.container.reader.refresh()
+        Notifier.postNew(applicationContext, result.arrived)
+        // Retry scheduling is best-effort: a failed refresh must still count as
+        // one so WorkManager doesn't keep re-running it.
+        try { scheduleRetries(result.transientFailures) } catch (e: Exception) {
+            Log.w(TAG, "retry scheduling: ${e.message}")
+        }
         return Result.success()
+    }
+
+    // Feeds that failed with a temporary error get their own one-time retry
+    // work, rather than waiting for the next scheduled refresh. Each retry
+    // waits for connectivity and backs off via WorkManager; the retry worker
+    // stops after its attempt limit.
+    private suspend fun scheduleRetries(feedUrls: List<String>) {
+        if (feedUrls.isEmpty()) return
+        val app = applicationContext as RssApp
+        val settings = app.container.prefs.refreshSettings()
+        for (feedUrl in feedUrls) {
+            FeedRetryWorker.enqueue(applicationContext, feedUrl, settings)
+        }
     }
 
     companion object {
         private const val NAME = "refresh"
+        const val TAG = "RefreshWorker"
 
         // UPDATE rather than KEEP, so a changed interval or network rule takes
         // effect now instead of after the old schedule's next run.

@@ -26,6 +26,9 @@ data class FeedEntity(
     val curated: Boolean,
     // Why the last fetch failed; null once one succeeds.
     val lastError: String?,
+    // Consecutive failed fetches since the last success; reset to 0 by
+    // markFetched. Caps how often a failing feed is retried between refreshes.
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
     // Whether a background refresh posts a notification for each new post.
     // This device only — sync knows nothing of it.
     @ColumnInfo(defaultValue = "0") val notify: Boolean = false,
@@ -100,13 +103,13 @@ interface FeedDao {
     @Upsert
     suspend fun upsert(feeds: List<FeedEntity>)
 
-    @Query("UPDATE feed SET siteUrl = COALESCE(:siteUrl, siteUrl), lastError = NULL WHERE feedUrl = :feedUrl")
+    @Query("UPDATE feed SET siteUrl = COALESCE(:siteUrl, siteUrl), lastError = NULL, attempts = 0 WHERE feedUrl = :feedUrl")
     suspend fun markFetched(
         feedUrl: String,
         siteUrl: String?,
     )
 
-    @Query("UPDATE feed SET lastError = :error WHERE feedUrl = :feedUrl")
+    @Query("UPDATE feed SET lastError = :error, attempts = attempts + 1 WHERE feedUrl = :feedUrl")
     suspend fun markFailed(
         feedUrl: String,
         error: String,
@@ -215,8 +218,8 @@ interface ArticleDao {
 // next background refresh would notify all of them.
 @Database(
     entities = [FeedEntity::class, ArticleEntity::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun feedDao(): FeedDao

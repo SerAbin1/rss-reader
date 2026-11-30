@@ -33,6 +33,11 @@ fun httpClient(): OkHttpClient =
 class FeedFetchException(
     message: String,
     cause: Throwable? = null,
+    // Whether the failure is temporary (network timeout, connection loss, a
+    // 5xx or 429 response) and worth retrying, as opposed to permanent (a bad
+    // URL, a 4xx response, a feed that can't be parsed). Permanent failures
+    // aren't retried automatically, so broken feeds don't block forever.
+    val transient: Boolean = false,
 ) : Exception(message, cause)
 
 // Fetches feeds directly. The web app needs /api/feed only because browsers
@@ -51,7 +56,15 @@ class FeedFetcher(
                 }
             try {
                 client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw FeedFetchException("Feed responded with ${response.code}.")
+                    if (!response.isSuccessful) {
+                        // 5xx server errors and 429 rate limits are temporary;
+                        // anything else (400, 404, 410...) means the feed itself
+                        // is broken and isn't worth retrying.
+                        throw FeedFetchException(
+                            "Feed responded with ${response.code}.",
+                            transient = response.code == 429 || response.code >= 500,
+                        )
+                    }
                     val bytes = response.body.bytes()
                     // Same check as the web proxy: a 200 that's a web page, usually
                     // a host's bot check, would otherwise read as "Invalid feed XML".
@@ -63,11 +76,11 @@ class FeedFetcher(
             } catch (e: FeedParseException) {
                 throw FeedFetchException(e.message ?: "Couldn't parse the feed.", e)
             } catch (e: UnknownHostException) {
-                throw FeedFetchException("Couldn't reach the site.", e)
+                throw FeedFetchException("Couldn't reach the site.", e, transient = true)
             } catch (e: SocketTimeoutException) {
-                throw FeedFetchException("The site took too long to respond.", e)
+                throw FeedFetchException("The site took too long to respond.", e, transient = true)
             } catch (e: IOException) {
-                throw FeedFetchException("Failed to fetch feed.", e)
+                throw FeedFetchException("Failed to fetch feed.", e, transient = true)
             }
         }
 }

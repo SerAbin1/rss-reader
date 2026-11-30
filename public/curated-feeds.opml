@@ -15,7 +15,6 @@
     <outline type="rss" text="Mitchell Hashimoto" title="Mitchell Hashimoto" xmlUrl="https://mitchellh.com/feed.xml" htmlUrl="https://mitchellh.com" />
     <outline type="rss" text="Thorsten Ball" title="Thorsten Ball" xmlUrl="https://thorstenball.com/atom.xml" htmlUrl="http://thorstenball.com/" />
     <outline type="rss" text="journal.stuffwithstuff.com" title="journal.stuffwithstuff.com" xmlUrl="https://journal.stuffwithstuff.com/rss.xml" htmlUrl="http://journal.stuffwithstuff.com/" />
-    <outline type="rss" text="gingerBill - Articles" title="gingerBill - Articles" xmlUrl="https://www.gingerbill.org/article/index.xml" htmlUrl="https://www.gingerbill.org/article/" />
     <outline type="rss" text="tonsky.me" title="tonsky.me" xmlUrl="https://tonsky.me/atom.xml" htmlUrl="https://tonsky.me/" />
     <outline type="rss" text="The Engineer's Notebook" title="The Engineer's Notebook" xmlUrl="https://www.theengineersnotebook.com/feed" htmlUrl="https://www.theengineersnotebook.com" />
     <outline type="rss" text="command center" title="command center" xmlUrl="https://commandcenter.blogspot.com/feeds/posts/default" htmlUrl="https://commandcenter.blogspot.com/" />
