@@ -1,5 +1,5 @@
 - Engineering daybook: `/home/sonu007/Documents/Obsidian/Software_Development/Projects/rss-reader.md` is my read-only project notebook, ordered newest-first; consult it only when explicitly requested or relevant to the task.
-- Commands: Prefer configured package scripts and local binaries (e.g. "pnpm run lint", "vp dev"). Avoid "npx" when a local alternative exists; use other commands when necessary.
-- Dev servers: Ask for approval before starting one.
+- Commands & Tooling: Prefer project-configured commands and local tooling over manual commands or ad hoc alternatives. For example, use `make test` instead of manually invoking Gradle, `vp lint` instead of calling the linter directly, or `pnpm test` instead of manually running the test binary. When a frequently used or useful command doesn't have a project-defined entry yet, add it to the appropriate project configuration (e.g. Makefile, package scripts, task runner) so it can be reused consistently.
+- Dev servers: I'll run, not you
 - Changes: Explain the proposed approach and wait for approval before editing files.
-- Daybook: You may ask me to record something in the daybook for reasons, but never do it yourself.
+- tdd always; functional core, imperative shell
