@@ -61,7 +61,7 @@ class FeedViewModel(private val reader: Reader, private val feedUrl: String, pri
                     val favourite = favourites.filter { it.feedUrl == feedUrl }.map { it.guid }.toSet()
                     val overridden = unread.filter { it.feedUrl == feedUrl }.map { it.guid }.toSet()
                     val rows = list.sortedByDescending { it.publishedAt }.map {
-                        ArticleRow(it.feedUrl, it.guid, feedTitle, it.title, it.link, it.publishedAt, it.guid in favourite, it.guid in overridden)
+                        ArticleRow(it.feedUrl, it.guid, feedTitle, it.title, it.link, it.publishedAt, it.guid in favourite, it.guid in overridden, it.content)
                     }
                     FeedPage.Loaded(sections(rows) { ReadState.isRead(it.publishedAt, lastReadAt, it.unread) })
                 },
@@ -87,7 +87,12 @@ class FeedViewModel(private val reader: Reader, private val feedUrl: String, pri
 // Opening a post follows the usual watermark rule.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FeedScreen(feedUrl: String, feedTitle: String, onBack: () -> Unit) {
+fun FeedScreen(
+    feedUrl: String,
+    feedTitle: String,
+    onBack: () -> Unit,
+    onOpenArticle: (ArticleRow) -> Unit,
+) {
     val vm = readerViewModel { FeedViewModel(it, feedUrl, feedTitle) }
     val page by vm.page.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -111,7 +116,7 @@ fun FeedScreen(feedUrl: String, feedTitle: String, onBack: () -> Unit) {
                 } else {
                     ArticleList(
                         sections = current.sections,
-                        onOpen = { vm.opened(it); openInBrowser(context, it.link) },
+                        onOpen = { vm.opened(it); onOpenArticle(it) },
                         onOpenInBrowser = { vm.opened(it); openInDefaultBrowser(context, it.link) },
                         onToggleFavourite = vm::toggleFavourite,
                         onMarkUpTo = null,

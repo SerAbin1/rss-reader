@@ -61,6 +61,9 @@ data class ArticleEntity(
     val publishedAt: Long,
     val favourite: Boolean = false,
     @ColumnInfo(defaultValue = "0") val unread: Boolean = false,
+    // The article body's markup, persisted when the post was stored so an
+    // unread post can be read offline. Null when the feed carried none.
+    val content: String? = null,
 )
 
 // A list row: the article plus its feed's current title.
@@ -73,6 +76,9 @@ data class ArticleRow(
     val publishedAt: Long,
     val favourite: Boolean,
     val unread: Boolean,
+    // The article body, persisted with the row so a favourite (or any kept
+    // row) can be read offline. Null when the feed carried none.
+    val content: String? = null,
 )
 
 data class FeedCount(
@@ -135,14 +141,14 @@ interface ArticleDao {
     suspend fun insertNew(articles: List<ArticleEntity>): List<Long>
 
     @Query(
-        """SELECT a.feedUrl, a.guid, f.title AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread
+        """SELECT a.feedUrl, a.guid, f.title AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread, a.content
            FROM article a JOIN feed f ON f.feedUrl = a.feedUrl
            WHERE a.publishedAt > :after OR a.unread = 1 ORDER BY $UNREAD_ORDER""",
     )
     fun observeListed(after: Long): Flow<List<ArticleRow>>
 
     @Query(
-        """SELECT a.feedUrl, a.guid, COALESCE(f.title, a.feedTitle) AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread
+        """SELECT a.feedUrl, a.guid, COALESCE(f.title, a.feedTitle) AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread, a.content
            FROM article a LEFT JOIN feed f ON f.feedUrl = a.feedUrl
            WHERE a.favourite = 1 ORDER BY a.publishedAt DESC""",
     )
@@ -151,7 +157,7 @@ interface ArticleDao {
     // Posts marked unread again, for the feed page: its rows are built from
     // the in-memory fetch, so the flag has to arrive separately.
     @Query(
-        """SELECT a.feedUrl, a.guid, COALESCE(f.title, a.feedTitle) AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread
+        """SELECT a.feedUrl, a.guid, COALESCE(f.title, a.feedTitle) AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread, a.content
            FROM article a LEFT JOIN feed f ON f.feedUrl = a.feedUrl
            WHERE a.unread = 1 ORDER BY a.publishedAt DESC""",
     )
@@ -180,7 +186,7 @@ interface ArticleDao {
     suspend fun clearUnreadUpTo(upTo: Long)
 
     @Query(
-        """SELECT a.feedUrl, a.guid, f.title AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread
+        """SELECT a.feedUrl, a.guid, f.title AS feedTitle, a.title, a.link, a.publishedAt, a.favourite, a.unread, a.content
            FROM article a JOIN feed f ON f.feedUrl = a.feedUrl
            WHERE a.publishedAt > :after ORDER BY $UNREAD_ORDER LIMIT 1""",
     )
@@ -206,6 +212,11 @@ interface ArticleDao {
     @Query("SELECT feedUrl, COUNT(*) AS count FROM article WHERE publishedAt > :after OR unread = 1 GROUP BY feedUrl")
     fun observeUnreadCounts(after: Long): Flow<List<FeedCount>>
 
+    // The reader opens from this: the persisted body travels with it, so an
+    // offline open finds the same row the list did.
+    @Query("SELECT * FROM article WHERE feedUrl = :feedUrl AND guid = :guid")
+    suspend fun get(feedUrl: String, guid: String): ArticleEntity?
+
     @Query("DELETE FROM article WHERE favourite = 0 AND unread = 0 AND publishedAt <= :watermark")
     suspend fun pruneRead(watermark: Long)
 
@@ -215,11 +226,12 @@ interface ArticleDao {
 
 // A real migration, unlike the destructive fallback in RssApp: rebuilding the
 // tables would lose favourites and make every stored post look new, so the
-// next background refresh would notify all of them.
+// next background refresh would notify all of them. Version 6 adds the article
+// body offline reading persists; nullable, so existing rows simply have none.
 @Database(
     entities = [FeedEntity::class, ArticleEntity::class],
-    version = 5,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
+    version = 6,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun feedDao(): FeedDao

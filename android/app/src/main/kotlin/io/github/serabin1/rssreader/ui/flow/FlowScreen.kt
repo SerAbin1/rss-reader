@@ -38,7 +38,11 @@ import io.github.serabin1.rssreader.ui.common.readerViewModel
 // greyed, until the next refresh or launch clears them.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FlowScreen(startWithFavourites: Boolean, onBack: () -> Unit) {
+fun FlowScreen(
+    startWithFavourites: Boolean,
+    onBack: () -> Unit,
+    onOpenArticle: (ArticleRow) -> Unit,
+) {
     val vm = readerViewModel { FlowViewModel(it) }
     val articles by vm.articles.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
@@ -51,7 +55,7 @@ fun FlowScreen(startWithFavourites: Boolean, onBack: () -> Unit) {
 
     val open = { article: ArticleRow ->
         vm.opened(article)
-        openInBrowser(context, article.link)
+        onOpenArticle(article)
     }
     // Counts as opening it, same as a tap.
     val openExternally = { article: ArticleRow ->

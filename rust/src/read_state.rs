@@ -178,6 +178,7 @@ mod tests {
             title: "x".to_string(),
             link: "y".to_string(),
             publishedAt: "2026-01-01T00:00:00.000Z".to_string(),
+            content: String::new(),
         };
         assert_eq!(favourite_key(&post.feedUrl, &post.guid), "https://a.com/f\u{0}1");
     }

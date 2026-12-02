@@ -26,6 +26,9 @@ export interface Post {
   title: string;
   link: string;
   publishedAt: string;
+  // The article body's markup as the feed declared it, for offline reading.
+  // Empty when the feed carried none.
+  content: string;
 }
 
 // What parseFeed returns: channel metadata plus the posts. The TS fields are

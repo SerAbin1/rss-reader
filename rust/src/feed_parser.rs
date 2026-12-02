@@ -89,6 +89,7 @@ fn parse_rss(doc: &roxmltree::Document, feed_url: &str) -> Result<ParsedFeed, Fe
             title,
             link,
             publishedAt: pub_date,
+            content: item_content(item),
         });
     }
 
@@ -135,6 +136,7 @@ fn parse_atom(doc: &roxmltree::Document, feed_url: &str) -> Result<ParsedFeed, F
             title,
             link,
             publishedAt: published_at,
+            content: atom_content(entry),
         });
     }
 
@@ -218,6 +220,79 @@ fn atom_alternate_link(parent: Node, ns: Option<&str>) -> Option<String> {
     None
 }
 
+// The article body's markup, as the feed declares it. RSS carries it in
+// `<content:encoded>` (the full text) with plain `<content>` as a fallback;
+// Atom uses `<content>` with `<summary>` as a fallback. Only the wrapper
+// element's inner markup comes along — the tags belong to the feed document,
+// not the article.
+fn item_content(item: Node<'_, '_>) -> String {
+    element_content(find_content_element(&item))
+}
+
+fn atom_content(entry: Node<'_, '_>) -> String {
+    element_content(find_atom_content(&entry))
+}
+
+fn find_content_element<'a>(parent: &Node<'a, 'a>) -> Option<Node<'a, 'a>> {
+    let content_ns = "http://purl.org/rss/1.0/modules/content/";
+    let encoded = parent.children().find(|c| {
+        c.is_element()
+            && c.tag_name().name() == "encoded"
+            && c.tag_name().namespace().is_some_and(|ns| ns == content_ns)
+    });
+    if encoded.is_some() {
+        return encoded;
+    }
+    parent
+        .children()
+        .find(|c| c.is_element() && c.tag_name().name() == "content" && c.tag_name().namespace().is_none())
+}
+
+fn find_atom_content<'a>(parent: &Node<'a, 'a>) -> Option<Node<'a, 'a>> {
+    let atom_ns = "http://www.w3.org/2005/Atom";
+    let content = parent.children().find(|c| {
+        c.is_element()
+            && c.tag_name().name() == "content"
+            && c.tag_name().namespace().is_some_and(|ns| ns == atom_ns)
+    });
+    if content.is_some() {
+        return content;
+    }
+    parent.children().find(|c| {
+        c.is_element()
+            && c.tag_name().name() == "summary"
+            && c.tag_name().namespace().is_some_and(|ns| ns == atom_ns)
+    })
+}
+
+fn element_content(element: Option<Node>) -> String {
+    element
+        .map(|node| inner_xml(&node).trim().to_string())
+        .filter(|content| !content.is_empty())
+        .unwrap_or_default()
+}
+
+fn inner_xml(node: &Node) -> String {
+    let mut out = String::new();
+    for child in node.children() {
+        if child.is_element() {
+            let name = child.tag_name().name().to_string();
+            out.push('<');
+            out.push_str(&name);
+            out.push('>');
+            out.push_str(&inner_xml(&child));
+            out.push_str("</");
+            out.push_str(&name);
+            out.push('>');
+        } else if child.is_text() {
+            if let Some(text) = child.text() {
+                out.push_str(text);
+            }
+        }
+    }
+    out
+}
+
 /// Same name as the web app's `parseFeed`, exposed for callers in TS and
 /// Kotlin that will call through WASM/JNI.
 pub fn parse_feed_from_bytes(bytes: &[u8], feed_url: &str) -> Result<ParsedFeed, FeedParseError> {
@@ -263,6 +338,7 @@ mod tests {
                 title: "First post".to_string(),
                 link: "https://example.com/first-post".to_string(),
                 publishedAt: "2026-08-24T09:00:00.000Z".to_string(),
+                content: "First post body".to_string(),
             }
         );
     }
@@ -283,6 +359,24 @@ mod tests {
     fn rss_guid_used_even_when_not_a_url() {
         let ParsedFeed { posts, .. } = parse_feed(RSS, "https://example.com/rss.xml").unwrap();
         assert_eq!(posts[1].guid, "urn:uuid:second-post");
+    }
+
+    #[test]
+    fn rss_extracts_content_from_content_element() {
+        let ParsedFeed { posts, .. } = parse_feed(RSS, "https://example.com/rss.xml").unwrap();
+        assert_eq!(posts[0].content, "First post body");
+    }
+
+    #[test]
+    fn rss_prefers_content_encoded_over_content() {
+        let ParsedFeed { posts, .. } = parse_feed(RSS, "https://example.com/rss.xml").unwrap();
+        assert_eq!(posts[1].content, "<p>Second post body</p>");
+    }
+
+    #[test]
+    fn atom_extracts_content_from_content_element() {
+        let ParsedFeed { posts, .. } = parse_feed(ATOM, "https://example.org/atom.xml").unwrap();
+        assert_eq!(posts[0].content, "First entry body");
     }
 
     #[test]
