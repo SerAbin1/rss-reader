@@ -35,13 +35,14 @@ import io.github.serabin1.rssreader.ui.common.readerViewModel
 // The article list, with Read You's filter bar along the bottom: Unread,
 // earliest first, or Favourites, newest first. Opening the next unread post
 // (in the browser) advances the watermark; read posts stay where they were,
-// greyed, until the next refresh or launch clears them.
+// greyed, until the next refresh or launch clears them. Long-press can instead
+// open the post's saved body in the in-app reader, without the network.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlowScreen(
     startWithFavourites: Boolean,
     onBack: () -> Unit,
-    onOpenArticle: (ArticleRow) -> Unit,
+    onOpenOffline: (ArticleRow) -> Unit,
 ) {
     val vm = readerViewModel { FlowViewModel(it) }
     val articles by vm.articles.collectAsStateWithLifecycle()
@@ -53,9 +54,15 @@ fun FlowScreen(
     var showFavourites by rememberSaveable { mutableStateOf(startWithFavourites) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    // The normal tap is unchanged: the live article in a Custom Tab.
     val open = { article: ArticleRow ->
         vm.opened(article)
-        onOpenArticle(article)
+        openInBrowser(context, article.link)
+    }
+    // Offline reading counts as opening it, same watermark rule as a tap.
+    val openOffline = { article: ArticleRow ->
+        vm.openedOffline(article)
+        onOpenOffline(article)
     }
     // Counts as opening it, same as a tap.
     val openExternally = { article: ArticleRow ->
@@ -118,6 +125,7 @@ fun FlowScreen(
                     sections = list,
                     onOpen = open,
                     onOpenInBrowser = openExternally,
+                    onOpenOffline = openOffline,
                     onToggleFavourite = vm::toggleFavourite,
                     onMarkUpTo = null,
                     onMarkUnread = null,
@@ -139,6 +147,7 @@ fun FlowScreen(
                         sections = list,
                         onOpen = open,
                         onOpenInBrowser = openExternally,
+                        onOpenOffline = openOffline,
                         onToggleFavourite = vm::toggleFavourite,
                         onMarkUpTo = { vm.markUpTo(it.publishedAt) },
                         onMarkUnread = vm::markUnread,

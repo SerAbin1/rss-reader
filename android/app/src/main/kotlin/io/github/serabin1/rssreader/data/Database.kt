@@ -217,6 +217,22 @@ interface ArticleDao {
     @Query("SELECT * FROM article WHERE feedUrl = :feedUrl AND guid = :guid")
     suspend fun get(feedUrl: String, guid: String): ArticleEntity?
 
+    @Query("UPDATE article SET content = :content WHERE feedUrl = :feedUrl AND guid = :guid")
+    suspend fun setContent(
+        feedUrl: String,
+        guid: String,
+        content: String,
+    )
+
+    // Posts whose feed only carried a link: the refresh downloads their bodies
+    // a few at a time, newest first, until this list is empty.
+    @Query(
+        """SELECT * FROM article
+           WHERE link != '' AND (content IS NULL OR content = '')
+           ORDER BY publishedAt DESC LIMIT :limit""",
+    )
+    suspend fun pendingContent(limit: Int): List<ArticleEntity>
+
     @Query("DELETE FROM article WHERE favourite = 0 AND unread = 0 AND publishedAt <= :watermark")
     suspend fun pruneRead(watermark: Long)
 

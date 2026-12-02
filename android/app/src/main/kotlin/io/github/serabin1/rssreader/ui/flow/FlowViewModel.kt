@@ -29,14 +29,21 @@ data class PendingMark(val publishedAt: Long, val count: Int)
 
 // Everything a row shows, worked out once per list change off the main
 // thread, so scrolling only lays rows out — no date math or grouping.
-data class ListedArticle(val row: ArticleRow, val read: Boolean, val dateLabel: String)
+// `canReadOffline` is the post's real unread state: the Favourites tab draws
+// every row as not-read, but "Offline reading" must still stay off for a
+// favourite already read.
+data class ListedArticle(val row: ArticleRow, val read: Boolean, val dateLabel: String, val canReadOffline: Boolean)
 
 data class DaySection(val label: String, val articles: List<ListedArticle>)
 
 // Matches the shared crate's formatFullDate output: "MMM d, yyyy" (e.g. "Apr 9, 2019")
 private const val DAY_LABEL_FORMAT = "MMM d, yyyy"
 
-internal fun sections(rows: List<ArticleRow>, isRead: (ArticleRow) -> Boolean): List<DaySection> {
+internal fun sections(
+    rows: List<ArticleRow>,
+    isRead: (ArticleRow) -> Boolean,
+    canReadOffline: (ArticleRow) -> Boolean = { !isRead(it) },
+): List<DaySection> {
     val now = System.currentTimeMillis()
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -51,19 +58,32 @@ internal fun sections(rows: List<ArticleRow>, isRead: (ArticleRow) -> Boolean): 
             }
             DaySection(
                 label,
-                dayRows.map { ListedArticle(it, isRead(it), RelativeDate.formatPostDate(it.publishedAt, now)) },
+                dayRows.map {
+                    ListedArticle(
+                        it,
+                        isRead(it),
+                        RelativeDate.formatPostDate(it.publishedAt, now),
+                        canReadOffline(it),
+                    )
+                },
             )
         }
 }
 
 class FlowViewModel(private val reader: Reader) : ViewModel() {
     val articles: StateFlow<List<DaySection>?> = combine(reader.listed, reader.lastReadAt) { rows, lastReadAt ->
-        sections(rows) { ReadState.isRead(it.publishedAt, lastReadAt, it.unread) }
+        sections(rows, isRead = { ReadState.isRead(it.publishedAt, lastReadAt, it.unread) })
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Read state doesn't apply here: a favourite is kept whether read or not.
-    val favourites: StateFlow<List<DaySection>?> = reader.favourites
-        .map { rows -> sections(rows) { false } }
+    // Offline reading still follows real unread state, so it has the watermark.
+    val favourites: StateFlow<List<DaySection>?> = combine(reader.favourites, reader.lastReadAt) { rows, lastReadAt ->
+        sections(
+            rows,
+            isRead = { false },
+            canReadOffline = { !ReadState.isRead(it.publishedAt, lastReadAt, it.unread) },
+        )
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -82,6 +102,15 @@ class FlowViewModel(private val reader: Reader) : ViewModel() {
 
     fun opened(article: ArticleRow) {
         viewModelScope.launch { reader.open(article.feedUrl, article.guid) }
+    }
+
+    // Opening offline needs a row even for a post only just fetched onto a
+    // feed's page, so it's remembered (body and all) before being opened.
+    fun openedOffline(article: ArticleRow) {
+        viewModelScope.launch {
+            reader.remember(article)
+            reader.open(article.feedUrl, article.guid)
+        }
     }
 
     fun toggleFavourite(article: ArticleRow) {

@@ -20,7 +20,9 @@ import io.github.serabin1.rssreader.ui.reader.ReaderScreen
 import io.github.serabin1.rssreader.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
-// Read You's shape — feeds → the article flow, the in-app reader, plus settings.
+// Read You's shape — feeds → the article flow, the offline reader, plus
+// settings. Taps still open the live article in a Custom Tab; the in-app
+// reader is reached only through the long-press "Offline reading" action.
 @Serializable data object FeedsRoute
 @Serializable data class FlowRoute(val favourites: Boolean = false)
 @Serializable data class FeedRoute(val feedUrl: String, val title: String)
@@ -64,7 +66,7 @@ fun ReaderNavHost(startScreen: StartScreen) {
             FlowScreen(
                 startWithFavourites = entry.toRoute<FlowRoute>().favourites,
                 onBack = { nav.popBackStack() },
-                onOpenArticle = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
+                onOpenOffline = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
             )
         }
         composable<FeedRoute> { entry ->
@@ -73,7 +75,7 @@ fun ReaderNavHost(startScreen: StartScreen) {
                 feedUrl = route.feedUrl,
                 feedTitle = route.title,
                 onBack = { nav.popBackStack() },
-                onOpenArticle = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
+                onOpenOffline = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
             )
         }
         composable<ReaderRoute> { entry ->

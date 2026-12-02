@@ -177,6 +177,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)
+    // Firefox's reader-view extraction, for feeds that only carry a link:
+    // fetches the article page and keeps just its body for offline reading.
+    implementation(libs.readability4j)
 
     testImplementation(libs.junit)
 }

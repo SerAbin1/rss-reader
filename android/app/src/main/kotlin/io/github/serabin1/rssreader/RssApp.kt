@@ -3,6 +3,7 @@ package io.github.serabin1.rssreader
 import android.app.Application
 import androidx.room.Room
 import io.github.serabin1.rssreader.data.AppDatabase
+import io.github.serabin1.rssreader.data.ArticleContentFetcher
 import io.github.serabin1.rssreader.data.CuratedFeeds
 import io.github.serabin1.rssreader.data.FeedFetcher
 import io.github.serabin1.rssreader.data.Prefs
@@ -39,6 +40,7 @@ class AppContainer(
             db = db,
             prefs = prefs,
             fetcher = FeedFetcher(http),
+            articleBodies = ArticleContentFetcher(http),
             sync = SyncApi(http, BuildConfig.WEB_ORIGIN),
             curated = CuratedFeeds(app, http, BuildConfig.WEB_ORIGIN),
             scope = scope,

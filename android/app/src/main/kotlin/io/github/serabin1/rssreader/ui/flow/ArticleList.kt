@@ -60,6 +60,7 @@ fun ArticleList(
     sections: List<DaySection>,
     onOpen: (ArticleRow) -> Unit,
     onOpenInBrowser: (ArticleRow) -> Unit,
+    onOpenOffline: ((ArticleRow) -> Unit)? = null,
     onToggleFavourite: (ArticleRow) -> Unit,
     // Null where marking read makes no sense (the Favourites tab).
     onMarkUpTo: ((ArticleRow) -> Unit)?,
@@ -86,7 +87,7 @@ fun ArticleList(
                 contentType = { "article" },
             ) { listed ->
                 SwipeActions(listed, onToggleFavourite, onMarkUnread) {
-                    ArticleItem(listed, onOpen, onOpenInBrowser, onToggleFavourite, onMarkUpTo, onMarkUnread)
+                    ArticleItem(listed, onOpen, onOpenInBrowser, onOpenOffline, onToggleFavourite, onMarkUpTo, onMarkUnread)
                 }
             }
         }
@@ -180,6 +181,7 @@ private fun ArticleItem(
     listed: ListedArticle,
     onOpen: (ArticleRow) -> Unit,
     onOpenInBrowser: (ArticleRow) -> Unit,
+    onOpenOffline: ((ArticleRow) -> Unit)?,
     onToggleFavourite: (ArticleRow) -> Unit,
     onMarkUpTo: ((ArticleRow) -> Unit)?,
     onMarkUnread: ((ArticleRow) -> Unit)?,
@@ -246,6 +248,12 @@ private fun ArticleItem(
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            // Only offered while unread: reading it offline is an alternative
+            // to opening it, and a read post has already been opened or
+            // marked read. The body is downloaded during refresh.
+            if (listed.canReadOffline && onOpenOffline != null) {
+                DropdownMenuItem(text = { Text("Offline reading") }, onClick = { menu = false; onOpenOffline(article) })
+            }
             DropdownMenuItem(text = { Text("Open in browser") }, onClick = { menu = false; onOpenInBrowser(article) })
             DropdownMenuItem(
                 text = { Text(if (article.favourite) "Remove from favourites" else "Add to favourites") },

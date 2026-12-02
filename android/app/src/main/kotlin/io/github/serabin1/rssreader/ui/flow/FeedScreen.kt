@@ -63,7 +63,7 @@ class FeedViewModel(private val reader: Reader, private val feedUrl: String, pri
                     val rows = list.sortedByDescending { it.publishedAt }.map {
                         ArticleRow(it.feedUrl, it.guid, feedTitle, it.title, it.link, it.publishedAt, it.guid in favourite, it.guid in overridden, it.content)
                     }
-                    FeedPage.Loaded(sections(rows) { ReadState.isRead(it.publishedAt, lastReadAt, it.unread) })
+                    FeedPage.Loaded(sections(rows, isRead = { ReadState.isRead(it.publishedAt, lastReadAt, it.unread) }))
                 },
                 onFailure = { FeedPage.Failed(it.message ?: "Failed to fetch feed.") },
             )
@@ -71,6 +71,15 @@ class FeedViewModel(private val reader: Reader, private val feedUrl: String, pri
 
     fun opened(article: ArticleRow) {
         viewModelScope.launch { reader.open(article.feedUrl, article.guid) }
+    }
+
+    // The feed page is built from a live fetch, so the post may have no row
+    // yet; the offline reader needs one before it can show anything.
+    fun openedOffline(article: ArticleRow) {
+        viewModelScope.launch {
+            reader.remember(article)
+            reader.open(article.feedUrl, article.guid)
+        }
     }
 
     fun toggleFavourite(article: ArticleRow) {
@@ -91,7 +100,7 @@ fun FeedScreen(
     feedUrl: String,
     feedTitle: String,
     onBack: () -> Unit,
-    onOpenArticle: (ArticleRow) -> Unit,
+    onOpenOffline: (ArticleRow) -> Unit,
 ) {
     val vm = readerViewModel { FeedViewModel(it, feedUrl, feedTitle) }
     val page by vm.page.collectAsStateWithLifecycle()
@@ -116,8 +125,9 @@ fun FeedScreen(
                 } else {
                     ArticleList(
                         sections = current.sections,
-                        onOpen = { vm.opened(it); onOpenArticle(it) },
+                        onOpen = { vm.opened(it); openInBrowser(context, it.link) },
                         onOpenInBrowser = { vm.opened(it); openInDefaultBrowser(context, it.link) },
+                        onOpenOffline = { vm.openedOffline(it); onOpenOffline(it) },
                         onToggleFavourite = vm::toggleFavourite,
                         onMarkUpTo = null,
                         onMarkUnread = vm::markUnread,

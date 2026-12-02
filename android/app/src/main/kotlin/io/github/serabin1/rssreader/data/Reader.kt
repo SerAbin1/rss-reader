@@ -82,6 +82,7 @@ class Reader(
     db: AppDatabase,
     private val prefs: Prefs,
     private val fetcher: FeedFetcher,
+    private val articleBodies: ArticleBodySource,
     private val sync: SyncApi,
     private val curated: CuratedFeeds,
     private val scope: CoroutineScope,
@@ -369,6 +370,66 @@ class Reader(
 
     // ---- Reading -----------------------------------------------------------
 
+    // Feeds commonly carry only a link. The background refresh calls this
+    // after a normal refresh to fill those bodies in a few at a time, so an
+    // offline open isn't empty. Capping each pass keeps a first run (hundreds
+    // of new posts) from turning into a crawl; the next pass continues.
+    suspend fun fillMissingBodies() {
+        val pending = articles.pendingContent(CONTENT_BACKFILL_LIMIT)
+        if (pending.isEmpty()) return
+        val permits = Semaphore(CONTENT_CONCURRENCY)
+        coroutineScope {
+            pending.map { row ->
+                async { permits.withPermit { downloadContent(row) } }
+            }.awaitAll()
+        }
+    }
+
+    // The reader asks for this when a body is still missing: either the
+    // background pass hasn't reached it yet, or the extraction failed once.
+    // Returns whether the row now has a body.
+    suspend fun downloadContent(feedUrl: String, guid: String): Boolean {
+        val row = articles.get(feedUrl, guid) ?: return false
+        if (!row.content.isNullOrBlank()) return true
+        return downloadContent(row)
+    }
+
+    private suspend fun downloadContent(row: ArticleEntity): Boolean {
+        if (row.link.isBlank()) return false
+        val body =
+            try {
+                articleBodies.fetch(row.link)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "article ${row.link}: ${e.message}")
+                null
+            } ?: return false
+        articles.setContent(row.feedUrl, row.guid, body)
+        return true
+    }
+
+    // The feed page works from the live fetch, so a post opened from there may
+    // not have a row yet. The offline reader needs one (body included); an
+    // existing row is left alone, so its favourite/unread flags survive.
+    suspend fun remember(article: ArticleRow) {
+        articles.insertNew(
+            listOf(
+                ArticleEntity(
+                    article.feedUrl,
+                    article.guid,
+                    article.feedTitle,
+                    article.title,
+                    article.link,
+                    article.publishedAt,
+                    article.favourite,
+                    article.unread,
+                    content = article.content?.takeUnless { it.isBlank() },
+                ),
+            ),
+        )
+    }
+
     // The stored article for the reader to show: body included, so an open
     // offline reads the same content the list did. Null when the row is gone
     // (pruned as read) or the feed never stored a body.
@@ -617,6 +678,10 @@ class Reader(
         // the burst; a dead feed holds its slot for up to the 45s call timeout.
         const val FETCH_CONCURRENCY = 50
         const val WATERMARK_PULL_TIMEOUT_MS = 2500L
+        // Article downloads are heavier than a feed; a few at a time and a
+        // bounded number per refresh keeps the pass from hogging the network.
+        const val CONTENT_CONCURRENCY = 3
+        const val CONTENT_BACKFILL_LIMIT = 20
     }
 }
 

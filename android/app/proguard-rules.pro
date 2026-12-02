@@ -13,3 +13,7 @@
 # is the facade, uniffi.rss_reader_core the shared types it references.
 -keep class io.github.serabin1.rssreader.core.rust.** { *; }
 -keep class uniffi.** { *; }
+
+# Readability4J logs through slf4j. The app ships no binding on purpose (slf4j
+# falls back to its no-op logger on Android), so R8 shouldn't look for one.
+-dontwarn org.slf4j.impl.StaticLoggerBinder

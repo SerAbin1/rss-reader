@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.serabin1.rssreader.RssApp
 import io.github.serabin1.rssreader.data.RefreshSettings
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 // Fetches feeds while the app is closed, so opening it shows what's new
@@ -26,6 +27,15 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // one so WorkManager doesn't keep re-running it.
         try { scheduleRetries(result.transientFailures) } catch (e: Exception) {
             Log.w(TAG, "retry scheduling: ${e.message}")
+        }
+        // Feeds that carried only a link still need a body before their posts
+        // can be read offline. Best-effort and bounded; the next run continues.
+        try {
+            app.container.reader.fillMissingBodies()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "offline bodies: ${e.message}")
         }
         return Result.success()
     }
