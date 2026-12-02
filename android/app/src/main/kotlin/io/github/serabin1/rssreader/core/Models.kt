@@ -18,6 +18,9 @@ data class Post(
     val title: String,
     val link: String,
     val publishedAt: Long,
+    // The article body's markup as the feed declared it, for offline reading.
+    // Empty when the feed carried none.
+    val content: String = "",
 )
 
 data class ParsedFeed(

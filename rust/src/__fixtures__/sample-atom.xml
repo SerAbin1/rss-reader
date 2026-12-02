@@ -10,6 +10,7 @@
     <id>urn:uuid:first-entry</id>
     <published>2026-08-24T09:00:00Z</published>
     <updated>2026-08-24T10:00:00Z</updated>
+    <content>First entry body</content>
   </entry>
   <entry>
     <title>Second entry, no published date</title>

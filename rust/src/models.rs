@@ -46,6 +46,10 @@ pub struct Post {
     pub link: String,
     /// The post's publication date, as `new Date().toISOString()` would render it
     pub publishedAt: String,
+    /// The article body's markup, as the feed declares it (`content` /
+    /// `content:encoded`, or Atom's `content` / `summary`). Empty when the
+    /// post declares none — the offline reader has nothing to show then.
+    pub content: String,
 }
 
 impl Default for Post {
@@ -56,6 +60,7 @@ impl Default for Post {
             title: String::new(),
             link: String::new(),
             publishedAt: String::new(),
+            content: String::new(),
         }
     }
 }
