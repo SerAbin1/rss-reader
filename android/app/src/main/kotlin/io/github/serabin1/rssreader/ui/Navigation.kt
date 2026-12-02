@@ -16,15 +16,14 @@ import io.github.serabin1.rssreader.data.StartScreen
 import io.github.serabin1.rssreader.ui.feeds.FeedsScreen
 import io.github.serabin1.rssreader.ui.flow.FeedScreen
 import io.github.serabin1.rssreader.ui.flow.FlowScreen
-import io.github.serabin1.rssreader.ui.reader.ReaderScreen
 import io.github.serabin1.rssreader.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
-// Read You's shape — feeds → the article flow, the in-app reader, plus settings.
+// Read You's shape — feeds → the article flow, plus settings — minus its
+// reader: posts open in the browser, as they do on the web.
 @Serializable data object FeedsRoute
 @Serializable data class FlowRoute(val favourites: Boolean = false)
 @Serializable data class FeedRoute(val feedUrl: String, val title: String)
-@Serializable data class ReaderRoute(val feedUrl: String, val guid: String)
 @Serializable data object SettingsRoute
 
 @Composable
@@ -64,25 +63,11 @@ fun ReaderNavHost(startScreen: StartScreen) {
             FlowScreen(
                 startWithFavourites = entry.toRoute<FlowRoute>().favourites,
                 onBack = { nav.popBackStack() },
-                onOpenArticle = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
             )
         }
         composable<FeedRoute> { entry ->
             val route = entry.toRoute<FeedRoute>()
-            FeedScreen(
-                feedUrl = route.feedUrl,
-                feedTitle = route.title,
-                onBack = { nav.popBackStack() },
-                onOpenArticle = { nav.navigate(ReaderRoute(it.feedUrl, it.guid)) },
-            )
-        }
-        composable<ReaderRoute> { entry ->
-            val route = entry.toRoute<ReaderRoute>()
-            ReaderScreen(
-                feedUrl = route.feedUrl,
-                guid = route.guid,
-                onBack = { nav.popBackStack() },
-            )
+            FeedScreen(route.feedUrl, route.title, onBack = { nav.popBackStack() })
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { nav.popBackStack() })

@@ -128,7 +128,7 @@ class Reader(
     // A read post seen on a feed's page has no row, so it gets one first.
     suspend fun setFavourite(article: ArticleRow, favourite: Boolean) {
         articles.insertNew(
-            listOf(ArticleEntity(article.feedUrl, article.guid, article.feedTitle, article.title, article.link, article.publishedAt, content = article.content)),
+            listOf(ArticleEntity(article.feedUrl, article.guid, article.feedTitle, article.title, article.link, article.publishedAt)),
         )
         articles.setFavourite(article.feedUrl, article.guid, favourite)
     }
@@ -138,7 +138,7 @@ class Reader(
     // inserting first covers the case where the row was already pruned.
     suspend fun setUnread(article: ArticleRow, unread: Boolean) {
         articles.insertNew(
-            listOf(ArticleEntity(article.feedUrl, article.guid, article.feedTitle, article.title, article.link, article.publishedAt, article.favourite, content = article.content)),
+            listOf(ArticleEntity(article.feedUrl, article.guid, article.feedTitle, article.title, article.link, article.publishedAt, article.favourite)),
         )
         articles.setUnread(article.feedUrl, article.guid, unread)
     }
@@ -355,7 +355,7 @@ class Reader(
     // Returns the rows that weren't already there.
     private suspend fun store(feedTitle: String, posts: List<Post>, watermark: Long?): List<ArticleEntity> {
         val rows = posts.filter { !ReadState.isRead(it.publishedAt, watermark) }
-            .map { ArticleEntity(it.feedUrl, it.guid, feedTitle, it.title, it.link, it.publishedAt, content = it.content) }
+            .map { ArticleEntity(it.feedUrl, it.guid, feedTitle, it.title, it.link, it.publishedAt) }
         val ids = articles.insertNew(rows)
         return rows.filterIndexed { i, _ -> ids[i] != -1L }
     }
@@ -368,24 +368,6 @@ class Reader(
     }
 
     // ---- Reading -----------------------------------------------------------
-
-    // The stored article for the reader to show: body included, so an open
-    // offline reads the same content the list did. Null when the row is gone
-    // (pruned as read) or the feed never stored a body.
-    suspend fun article(feedUrl: String, guid: String): ArticleRow? {
-        val entity = articles.get(feedUrl, guid) ?: return null
-        return ArticleRow(
-            entity.feedUrl,
-            entity.guid,
-            entity.feedTitle,
-            entity.title,
-            entity.link,
-            entity.publishedAt,
-            entity.favourite,
-            entity.unread,
-            entity.content,
-        )
-    }
 
     private suspend fun firstUnread(): ArticleRow? = articles.firstUnread(after(prefs.lastReadAt()))
 

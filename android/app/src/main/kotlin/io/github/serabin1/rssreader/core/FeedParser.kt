@@ -43,7 +43,6 @@ object FeedParser {
                     title = post.title,
                     link = post.link,
                     publishedAt = post.publishedAt.toMillis(),
-                    content = post.content,
                 )
             },
         )

@@ -402,7 +402,6 @@ async function toggleFavourite(post: Post, feedTitle: string): Promise<void> {
       title: post.title,
       link: post.link,
       publishedAt: post.publishedAt,
-      content: post.content,
     };
     favourites.set(key, favourite);
     await saveFavourite(favourite);
