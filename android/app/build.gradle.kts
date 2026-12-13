@@ -141,14 +141,21 @@ val generateUniffiKotlin = tasks.register<Exec>("generateUniffiKotlin") {
         "--language", "kotlin", "--out-dir", uniffiOutDir.absolutePath,
     )
 }
-// APK packaging needs the .so; unit tests don't. Wire the packaging tasks
-// (soft hook — exact names vary across AGP versions), never preBuild.
+// APK packaging needs the .so. Host unit tests that call Rust-backed core
+// code do too, so the test tasks build the host crate and put its output
+// dir on JNA's library path (the compile tasks already build it via
+// generateUniffiKotlin, but say so where it's loaded). Wire the packaging
+// tasks (soft hook — exact names vary across AGP versions), never preBuild.
 val cargoBuildRustTask = cargoBuildRust
 afterEvaluate {
     tasks.matching {
         (it.name.startsWith("mergeDebug") && (it.name.contains("JniLibFolders") || it.name.contains("NativeLibs")))
             || (it.name.startsWith("mergeRelease") && (it.name.contains("JniLibFolders") || it.name.contains("NativeLibs")))
     }.configureEach { dependsOn(cargoBuildRustTask) }
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(cargoBuildRustHost)
+    systemProperty("jna.library.path", rustMobileDir.resolve("target/debug").absolutePath)
 }
 
 dependencies {
@@ -182,4 +189,7 @@ dependencies {
     implementation(libs.readability4j)
 
     testImplementation(libs.junit)
+    // The @aar above carries no desktop natives; host unit tests calling
+    // Rust-backed code need JNA's own dispatch library from the plain jar.
+    testImplementation("net.java.dev.jna:jna:5.17.0")
 }

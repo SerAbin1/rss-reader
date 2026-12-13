@@ -2,14 +2,14 @@ package io.github.serabin1.rssreader.core
 
 import io.github.serabin1.rssreader.core.rust.FeedAdditions as RustFeedAdditions
 import io.github.serabin1.rssreader.core.rust.describeImport as rustDescribeImport
-import io.github.serabin1.rssreader.core.rust.normalizeFeedUrl
+import io.github.serabin1.rssreader.core.rust.normalizeFeedUrl as rustNormalizeFeedUrl
 import io.github.serabin1.rssreader.core.rust.planAdditions as rustPlanAdditions
 
 // Port of the web app's subscription planning — backed by the shared Rust
 // crate through UniFFI. The normalised URL is also the sync key, so every
 // device agrees on what "the same feed" means byte-for-byte.
 object Subscriptions {
-    fun normalizeFeedUrl(raw: String): String? = normalizeFeedUrl(raw)
+    fun normalizeFeedUrl(raw: String): String? = rustNormalizeFeedUrl(raw)
 
     // Purely additive by construction: an already-subscribed candidate is
     // never returned in `added`, so callers save exactly the new feeds and no
