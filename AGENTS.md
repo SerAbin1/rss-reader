@@ -2,4 +2,4 @@
 - Commands & Tooling: Prefer project-configured commands and local tooling over manual commands or ad hoc alternatives. For example, use `make test` instead of manually invoking Gradle, `vp lint` instead of calling the linter directly, or `pnpm test` instead of manually running the test binary. When a frequently used or useful command doesn't have a project-defined entry yet, add it to the appropriate project configuration (e.g. Makefile, package scripts, task runner) so it can be reused consistently.
 - Dev servers: I'll run, not you
 - Changes: Explain the proposed approach and wait for approval before editing files.
-- tdd always; functional core, imperative shell
+- TDD; functional core, imperative shell. Commit the failing test first, then the fix, with the test unchanged between commits.
