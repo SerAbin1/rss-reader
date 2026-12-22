@@ -27,7 +27,7 @@
     <outline type="rss" text="Against the Grain" title="Against the Grain" xmlUrl="https://against-the-grain.blog/rss" htmlUrl="https://against-the-grain.blog" />
     <outline type="rss" text="Love The Penguin" title="Love The Penguin" xmlUrl="https://lovethepenguin.com/rss" htmlUrl="https://lovethepenguin.com/" />
     <outline type="rss" text="The Daily Diff | Curated by Arpit Bhayani" title="The Daily Diff | Curated by Arpit Bhayani" xmlUrl="https://tdd.cat/rss.xml" htmlUrl="https://tdd.cat/" />
-    <outline type="rss" text="Dave Cheney" title="Dave Cheney" xmlUrl="https://dave.cheney.net/feed" htmlUrl="https://dave.cheney.net" />
+    <outline type="rss" text="Dave Cheney" title="Dave Cheney" xmlUrl="https://dave.cheney.net/feed" htmlUrl="https://dave.cheney.net/" />
     <outline type="rss" text="the morning paper" title="the morning paper" xmlUrl="https://blog.acolyer.org/feed/" htmlUrl="https://blog.acolyer.org" />
     <outline type="rss" text="Something Similar" title="Something Similar" xmlUrl="https://www.somethingsimilar.com/feed" htmlUrl="https://www.somethingsimilar.com/" />
     <outline type="rss" text="Eli Bendersky's website" title="Eli Bendersky's website" xmlUrl="https://eli.thegreenplace.net/feeds/all.atom.xml" htmlUrl="https://eli.thegreenplace.net/" />
@@ -60,7 +60,7 @@
     <outline type="rss" text="Vickie Li’s Security Blog" title="Vickie Li’s Security Blog" xmlUrl="https://vickieli.dev/feed.xml" htmlUrl="https://vickieli.dev/" />
     <outline type="rss" text="Simon Willison's Weblog: Entries" title="Simon Willison's Weblog: Entries" xmlUrl="https://simonwillison.net/atom/entries/" htmlUrl="http://simonwillison.net/" />
     <outline type="rss" text="Orange Tsai" title="Orange Tsai" xmlUrl="https://blog.orange.tw/atom" htmlUrl="https://blog.orange.tw/" />
-    <outline type="rss" text="Simon Koeck" title="Simon Koeck" xmlUrl="https://simonkoeck.com/rss.xml" htmlUrl="https://simonkoeck.com/" />
+    <outline type="rss" text="Simon Koeck" title="Simon Koeck" xmlUrl="https://simonkoeck.com/rss.xml" htmlUrl="https://simonkoeck.com" />
     <outline type="rss" text="itsnas.me — Writing" title="itsnas.me — Writing" xmlUrl="https://itsnas.me/feed.xml" htmlUrl="https://itsnas.me/writing" />
     <outline type="rss" text="kapteko" title="kapteko" xmlUrl="https://kapteko.com/rss.xml" htmlUrl="https://kapteko.com" />
     <outline type="rss" text="Corrode Rust Consulting" title="Corrode Rust Consulting" xmlUrl="https://corrode.dev/atom.xml" htmlUrl="https://corrode.dev" />
@@ -69,5 +69,11 @@
     <outline type="rss" text="Metadata" title="Metadata" xmlUrl="https://muratbuffalo.blogspot.com/feeds/posts/default" htmlUrl="https://muratbuffalo.blogspot.com/" />
     <outline type="rss" text="The Programmer's Paradox" title="The Programmer's Paradox" xmlUrl="https://feeds.feedburner.com/TheProgrammersParadox" htmlUrl="http://theprogrammersparadox.blogspot.com/" />
     <outline type="rss" text="Jon Gjengset" title="Jon Gjengset" xmlUrl="https://thesquareplanet.com/feed.xml" htmlUrl="https://thesquareplanet.com/" />
+    <outline type="rss" text="Secret Weblog" title="Secret Weblog" xmlUrl="https://blog.startifact.com/atom.xml" htmlUrl="https://blog.startifact.com" />
+    <outline type="rss" text="Ladybird Browser Posts" title="Ladybird Browser Posts" xmlUrl="https://ladybird.org/posts.rss" htmlUrl="https://ladybird.org" />
+    <outline type="rss" text="Bit Bashing" title="Bit Bashing" xmlUrl="https://bitbashing.io/feed.xml" htmlUrl="https://bitbashing.io/" />
+    <outline type="rss" text="Bitfield Consulting" title="Bitfield Consulting" xmlUrl="https://feeds.feedburner.com/bitfieldconsulting" htmlUrl="https://bitfieldconsulting.com/posts/" />
+    <outline type="rss" text="Marcos Huerta" title="Marcos Huerta" xmlUrl="https://marcoshuerta.com/posts/index.xml" htmlUrl="https://marcoshuerta.com/posts/" />
+    <outline type="rss" text="Dan Shernicoff's Musings-Blog" title="Dan Shernicoff's Musings-Blog" xmlUrl="https://brassnet.biz/blog.rss" htmlUrl="https://brassnet.biz" />
   </body>
 </opml>
