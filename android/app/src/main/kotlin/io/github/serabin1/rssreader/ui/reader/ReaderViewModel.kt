@@ -12,7 +12,12 @@ import kotlinx.coroutines.launch
 
 sealed interface ReaderState {
     data object Loading : ReaderState
-    data class Loaded(val title: String, val content: String) : ReaderState
+    data class Loaded(
+        val title: String,
+        val feedTitle: String,
+        val publishedAt: Long,
+        val content: String,
+    ) : ReaderState
     // The row is gone, or its feed carried no body and the page couldn't be
     // downloaded (offline, paywall, a page Readability found nothing in).
     data class Unavailable(val title: String, val link: String) : ReaderState
@@ -44,7 +49,7 @@ class ReaderViewModel(
         val content = current?.content
         _state.value = when {
             current == null -> ReaderState.Unavailable("", "")
-            !content.isNullOrBlank() -> ReaderState.Loaded(current.title, content)
+            !content.isNullOrBlank() -> ReaderState.Loaded(current.title, current.feedTitle, current.publishedAt, content)
             else -> ReaderState.Unavailable(current.title, current.link)
         }
     }
